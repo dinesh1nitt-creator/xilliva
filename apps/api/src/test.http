@@ -1,0 +1,23 @@
+### Health Check
+GET http://localhost:3001/health
+
+### Register a new merchant
+POST http://localhost:3001/auth/register
+Content-Type: application/json
+
+{
+  "name": "Madhu Kumar",
+  "email": "madhu@squiggly.com",
+  "password": "password123",
+  "storeName": "Madhu's Store",
+  "slug": "madhus-store"
+}
+
+### Login
+POST http://localhost:3001/auth/login
+Content-Type: application/json
+
+{
+  "email": "madhu@squiggly.com",
+  "password": "password123"
+}

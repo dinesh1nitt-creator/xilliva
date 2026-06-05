@@ -1,0 +1,23 @@
+{
+  "permissions": {
+    "allow": [
+      "PowerShell(Get-ChildItem -Path \"C:\\\\Users\\\\Madhu\\\\squiggly-app\" -Force | Where-Object { -not $_.Name.StartsWith\\('.'\\) -and $_.Name -ne 'node_modules' } | Select-Object Name, @{Name='Type'; Expression={ if \\($_.PSIsContainer\\) { 'DIR' } else { 'FILE' } }})",
+      "PowerShell(Get-ChildItem -Path \"C:\\\\Users\\\\Madhu\\\\squiggly-app\\\\apps\" -Force | Where-Object { -not $_.Name.StartsWith\\('.'\\) -and $_.Name -ne 'node_modules' } | Select-Object Name, @{Name='Type'; Expression={ if \\($_.PSIsContainer\\) { 'DIR' } else { 'FILE' } }})",
+      "PowerShell(Get-ChildItem -Path \"C:\\\\Users\\\\Madhu\\\\squiggly-app\\\\packages\" -Force | Where-Object { -not $_.Name.StartsWith\\('.'\\) -and $_.Name -ne 'node_modules' } | Select-Object Name, @{Name='Type'; Expression={ if \\($_.PSIsContainer\\) { 'DIR' } else { 'FILE' } }})",
+      "PowerShell(Get-ChildItem -Path \"C:\\\\Users\\\\Madhu\\\\squiggly-app\\\\apps\\\\api\\\\src\" -Force | Where-Object { -not $_.Name.StartsWith\\('.'\\) } | Select-Object Name, @{Name='Type'; Expression={ if \\($_.PSIsContainer\\) { 'DIR' } else { 'FILE' } }})",
+      "PowerShell(Get-ChildItem -Path \"C:\\\\Users\\\\Madhu\\\\squiggly-app\\\\packages\\\\db\" -Force | Where-Object { -not $_.Name.StartsWith\\('.'\\) -and $_.Name -ne 'node_modules' } | Select-Object Name, @{Name='Type'; Expression={ if \\($_.PSIsContainer\\) { 'DIR' } else { 'FILE' } }})",
+      "PowerShell(Invoke-RestMethod -Uri http://localhost:3001/health)",
+      "PowerShell(cd C:\\\\Users\\\\Madhu\\\\squiggly-app\\\\apps\\\\api; $reg = Invoke-RestMethod -Uri http://localhost:3001/auth/register -Method POST -ContentType \"application/json\" -Body '{\"name\":\"Test Merchant\",\"email\":\"test@squiggly.dev\",\"password\":\"pass1234\",\"storeName\":\"Test Store\",\"slug\":\"test-store\"}'; Write-Host \"Token: $\\($reg.token.Substring\\(0,30\\)\\)...\"; $env:TOKEN = $reg.token; $reg.tenant)",
+      "PowerShell(Stop-Process -Name \"node\" -Force -ErrorAction SilentlyContinue)",
+      "PowerShell(netstat -ano)",
+      "PowerShell(npx playwright install chromium --with-deps 2>&1)",
+      "PowerShell(node -e \"const p=require\\('C:/Users/Madhu/squiggly-app/node_modules/lucide-react/package.json'\\); console.log\\('version:', p.version\\)\")",
+      "PowerShell(node -e \"const m=require\\('C:/Users/Madhu/squiggly-app/node_modules/lucide-react'\\); const keys=Object.keys\\(m\\); console.log\\('Total icons:', keys.length\\); console.log\\('Instagram:', keys.includes\\('Instagram'\\)\\); console.log\\('MessageSquare:', keys.includes\\('MessageSquare'\\)\\); console.log\\('icons with IG/Insta:', keys.filter\\(k=>k.toLowerCase\\(\\).includes\\('insta'\\)\\)\\)\")",
+      "PowerShell(Head -30)",
+      "PowerShell(Start-Process \"C:\\\\Program Files\\\\Docker\\\\Docker\\\\Docker Desktop.exe\" -ErrorAction SilentlyContinue)",
+      "PowerShell(docker info 2>&1)",
+      "PowerShell(docker exec squiggly-postgres pg_isready -U postgres 2>&1)",
+      "PowerShell(npm cache clean --force 2>&1)"
+    ]
+  }
+}
