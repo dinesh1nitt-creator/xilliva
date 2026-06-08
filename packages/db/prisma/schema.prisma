@@ -105,11 +105,6 @@ enum TaxType {
   EXCLUSIVE
 }
 
-enum InventoryType {
-  IN
-  OUT
-  ADJUSTMENT
-}
 
 enum DiscountType {
   PERCENTAGE
@@ -153,7 +148,6 @@ model Tenant {
   updatedAt    DateTime @updatedAt
 
   users          User[]
-  products       Product[]
   orders         Order[]
   customers      Customer[]
   categories     Category[]
@@ -162,7 +156,6 @@ model Tenant {
   buyLinks       BuyLink[]
   conversations  Conversation[]
   broadcasts     Broadcast[]
-  inventoryLogs  InventoryLog[]
   discounts      Discount[]
   tables         Table[]
 }
@@ -231,73 +224,101 @@ model Category {
   createdAt DateTime @default(now())
 
   tenant   Tenant    @relation(fields: [tenantId], references: [id])
-  products Product[]
 }
 
 model Product {
-  id            String   @id @default(cuid())
-  tenantId      String
-  categoryId    String?
-  name          String
-  slug          String
-  description   String?
-  price         Float
-  comparePrice  Float?
-  cost          Float?
-  sku           String?
-  barcode       String?
-  stock         Int      @default(0)
-  images        String[]
-  isActive      Boolean  @default(true)
-  isFeatured    Boolean  @default(false)
-  weight        Float?
-  hsnCode       String?
-  sacCode       String?
-  taxRate       Float?
-  taxType       TaxType  @default(EXCLUSIVE)
-  unit          String?
-  lowStockAlert Int      @default(5)
-  createdAt     DateTime @default(now())
-  updatedAt     DateTime @updatedAt
+  id             String   @id @default(uuid())
+  orgId          String
+  organization   Organization @relation(fields: [orgId], references: [id])
 
-  tenant        Tenant           @relation(fields: [tenantId], references: [id])
-  category      Category?        @relation(fields: [categoryId], references: [id])
-  orderItems    OrderItem[]
-  variants      ProductVariant[]
-  buyLinks      BuyLink[]
-  inventoryLogs InventoryLog[]
+  name           String   @db.VarChar(255)
+  description    String?  @db.Text
+  sku            String?  @db.VarChar(100)
+
+  hsnCode        String?  @db.VarChar(8)
+  sacCode        String?  @db.VarChar(6)
+  taxProfileId   String
+  taxProfile     TaxProfile @relation(fields: [taxProfileId], references: [id])
+
+  trackInventory Boolean  @default(true)
+  currentStock   Int      @default(0)
+  lowStockAlert  Int?     @default(10)
+
+  sellingPrice   Int
+  comparePrice   Int?
+  costPrice      Int?
+
+  status         String   @default("active") @db.VarChar(20)
+
+  createdBy      String
+  createdAt      DateTime @default(now()) @db.Timestamptz()
+  updatedAt      DateTime @updatedAt @db.Timestamptz()
+
+  variants       ProductVariant[]
+  adjustments    InventoryAdjustment[]
+  orderItems     OrderItem[]
+  buyLinks       BuyLink[]
+
+  @@unique([orgId, sku])
+  @@index([orgId])
+  @@index([status])
+  @@map("products")
 }
 
 model ProductVariant {
-  id        String  @id @default(cuid())
-  productId String
-  name      String
-  value     String
-  price     Float?
-  stock     Int     @default(0)
-  sku       String?
+  id           String   @id @default(uuid())
+  productId    String
+  product      Product  @relation(fields: [productId], references: [id], onDelete: Cascade)
+  orgId        String
 
-  product       Product        @relation(fields: [productId], references: [id])
-  inventoryLogs InventoryLog[]
+  name         String   @db.VarChar(255)
+  sku          String?  @db.VarChar(100)
+  stock        Int      @default(0)
+  sellingPrice Int?
+
+  createdAt    DateTime @default(now()) @db.Timestamptz()
+  updatedAt    DateTime @updatedAt @db.Timestamptz()
+
+  adjustments  InventoryAdjustment[]
+
+  @@unique([productId, sku])
+  @@index([productId])
+  @@map("product_variants")
 }
 
-model InventoryLog {
-  id        String        @id @default(cuid())
-  tenantId  String
-  productId String
-  variantId String?
-  type      InventoryType
-  quantity  Int
-  costPrice Float?
-  salePrice Float?
-  orderId   String?
-  reference String?
-  notes     String?
-  createdAt DateTime      @default(now())
+model TaxProfile {
+  id        String   @id @default(uuid())
+  name      String   @unique @db.VarChar(50)
+  rate      Int
+  createdAt DateTime @default(now()) @db.Timestamptz()
 
-  tenant   Tenant          @relation(fields: [tenantId], references: [id])
-  product  Product         @relation(fields: [productId], references: [id])
-  variant  ProductVariant? @relation(fields: [variantId], references: [id])
+  products Product[]
+
+  @@map("tax_profiles")
+}
+
+model InventoryAdjustment {
+  id            String   @id @default(uuid())
+  orgId         String
+  productId     String
+  product       Product         @relation(fields: [productId], references: [id])
+  variantId     String?
+  variant       ProductVariant? @relation(fields: [variantId], references: [id])
+
+  type          String   @db.VarChar(20)
+  quantity      Int
+  previousStock Int
+  newStock      Int
+  reason        String?  @db.Text
+  orderId       String?
+  createdBy     String?
+  createdAt     DateTime @default(now()) @db.Timestamptz()
+
+  @@index([productId])
+  @@index([variantId])
+  @@index([orgId])
+  @@index([createdAt])
+  @@map("inventory_adjustments")
 }
 
 model Discount {
@@ -559,7 +580,8 @@ model Organization {
   createdAt DateTime @default(now()) @db.Timestamptz()
   updatedAt DateTime @updatedAt @db.Timestamptz()
 
-  members OrganizationMember[]
+  members  OrganizationMember[]
+  products Product[]
 
   @@map("organizations")
 }

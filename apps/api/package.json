@@ -6,14 +6,18 @@
     "dev": "npx ts-node src/index.ts",
     "build": "npx tsc",
     "start": "node dist/index.js",
-    "test": "jest --forceExit"
+    "test": "jest --forceExit",
+    "test:integration": "jest --config '{\"preset\":\"ts-jest\",\"testEnvironment\":\"node\"}' --testPathPattern 'product\\.test\\.ts$' --forceExit --runInBand"
   },
   "jest": {
     "preset": "ts-jest",
     "testEnvironment": "node",
-    "moduleNameMapper": {
-      "^../../lib/prisma$": "<rootDir>/src/__mocks__/prisma.ts"
-    }
+    "testMatch": ["**/*.unit.test.ts", "**/auth.test.ts"]
+  },
+  "jest-integration": {
+    "preset": "ts-jest",
+    "testEnvironment": "node",
+    "testMatch": ["**/*.test.ts"]
   },
   "dependencies": {
     "@fastify/cors": "^9.0.0",
