@@ -168,21 +168,30 @@ model Tenant {
 }
 
 model User {
-  id        String   @id @default(cuid())
-  tenantId  String
-  email     String   @unique
-  password  String
-  firstName String
-  lastName  String
-  role      Role     @default(STAFF)
-  avatar    String?
-  isActive  Boolean  @default(true)
-  createdAt DateTime @default(now())
-  updatedAt DateTime @updatedAt
+  id           String    @id @default(uuid())
+  email        String    @unique @db.VarChar(255)
+  mobile       String?   @unique @db.VarChar(15)
+  name         String    @db.VarChar(100)
+  passwordHash String
+  role         Role      @default(STAFF)
+  avatar       String?
+  isActive     Boolean   @default(true)
+  createdAt    DateTime  @default(now()) @db.Timestamptz()
+  updatedAt    DateTime  @updatedAt @db.Timestamptz()
+  lastLoginAt  DateTime? @db.Timestamptz()
 
-  tenant   Tenant    @relation(fields: [tenantId], references: [id])
+  // New auth relations
+  sessions      Session[]
+  otpCodes      OtpCode[]
+  organizations OrganizationMember[]
+
+  // Legacy tenant relation (optional for backward compat)
+  tenantId String?
+  tenant   Tenant?   @relation(fields: [tenantId], references: [id])
   orders   Order[]
   buyLinks BuyLink[]
+
+  @@map("users")
 }
 
 model Customer {
@@ -508,4 +517,63 @@ model BroadcastRecipient {
   sentAt      DateTime?
 
   broadcast Broadcast @relation(fields: [broadcastId], references: [id])
+}
+
+// ─── AUTH MODELS ──────────────────────────────────────────────────────────────
+
+model Session {
+  id           String   @id @default(uuid())
+  userId       String
+  refreshToken String   @unique
+  expiresAt    DateTime @db.Timestamptz()
+  createdAt    DateTime @default(now()) @db.Timestamptz()
+  revokedAt    DateTime? @db.Timestamptz()
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId])
+  @@map("sessions")
+}
+
+model OtpCode {
+  id        String   @id @default(uuid())
+  userId    String
+  code      String   @db.VarChar(6)
+  purpose   String   @db.VarChar(50)
+  expiresAt DateTime @db.Timestamptz()
+  usedAt    DateTime? @db.Timestamptz()
+  createdAt DateTime @default(now()) @db.Timestamptz()
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId])
+  @@map("otp_codes")
+}
+
+model Organization {
+  id        String   @id @default(uuid())
+  name      String   @db.VarChar(100)
+  slug      String   @unique @db.VarChar(100)
+  plan      Plan     @default(STARTER)
+  isActive  Boolean  @default(true)
+  createdAt DateTime @default(now()) @db.Timestamptz()
+  updatedAt DateTime @updatedAt @db.Timestamptz()
+
+  members OrganizationMember[]
+
+  @@map("organizations")
+}
+
+model OrganizationMember {
+  id             String   @id @default(uuid())
+  organizationId String
+  userId         String
+  role           Role     @default(STAFF)
+  joinedAt       DateTime @default(now()) @db.Timestamptz()
+
+  organization Organization @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+  user         User         @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@unique([organizationId, userId])
+  @@map("organization_members")
 }

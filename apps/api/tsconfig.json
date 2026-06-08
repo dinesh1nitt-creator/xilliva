@@ -3,7 +3,7 @@
     "target": "ES2020",
     "module": "commonjs",
     "lib": ["ES2020"],
-    "types": ["node"],
+    "types": ["node", "jest"],
     "moduleDetection": "force",
     "strict": false,
     "esModuleInterop": true,
