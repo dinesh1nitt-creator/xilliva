@@ -424,6 +424,8 @@ model Organization {
   orders           Order[]
   orderSequences   OrderSequence[]
   payments         Payment[]
+  invoices         Invoice[]
+  invoiceSequences InvoiceSequence[]
 
   @@map("organizations")
 }
@@ -732,6 +734,7 @@ model Order {
   snapshot        OrderSnapshot?
   address         OrderAddress?
   timeline        OrderTimeline[]
+  invoices        Invoice[]
 
   @@unique([orgId, orderNumber])
   @@index([orgId])
@@ -867,4 +870,97 @@ model OrderTimeline {
 
   @@index([orderId])
   @@map("order_timeline")
+}
+
+// ─── INVOICE MODELS ───────────────────────────────────────────────────────────
+
+model InvoiceSequence {
+  orgId      String
+  fiscalYear String   @db.VarChar(9)
+  nextNumber Int      @default(0)
+  createdAt  DateTime @default(now()) @db.Timestamptz()
+  updatedAt  DateTime @updatedAt @db.Timestamptz()
+
+  organization Organization @relation(fields: [orgId], references: [id], onDelete: Cascade)
+
+  @@id([orgId, fiscalYear])
+  @@map("invoice_sequences")
+}
+
+model Invoice {
+  id    String @id @default(uuid())
+  orgId String
+  organization Organization @relation(fields: [orgId], references: [id])
+
+  orderId    String
+  order      Order  @relation(fields: [orderId], references: [id])
+  invoiceNumber String @db.VarChar(50)
+  fiscalYear    String @db.VarChar(9)
+
+  customerName  String  @db.VarChar(255)
+  customerPhone String  @db.VarChar(15)
+  customerEmail String? @db.VarChar(255)
+
+  street  String @db.VarChar(255)
+  city    String @db.VarChar(100)
+  state   String @db.VarChar(100)
+  pincode String @db.VarChar(20)
+  country String @default("India") @db.VarChar(100)
+
+  sellerGSTIN    String?  @db.VarChar(15)
+  isBillOfSupply Boolean  @default(false)
+
+  subtotal Int
+  cgst     Int @default(0)
+  sgst     Int @default(0)
+  igst     Int @default(0)
+  totalTax Int @default(0)
+  total    Int
+
+  generatedAt DateTime @default(now()) @db.Timestamptz()
+  createdAt   DateTime @default(now()) @db.Timestamptz()
+  updatedAt   DateTime @updatedAt @db.Timestamptz()
+
+  lineItems   InvoiceLineItem[]
+  taxDetails  InvoiceGST?
+
+  @@unique([orgId, invoiceNumber])
+  @@index([orgId])
+  @@index([orderId])
+  @@index([fiscalYear])
+  @@map("invoices")
+}
+
+model InvoiceLineItem {
+  id        String  @id @default(uuid())
+  invoiceId String
+  invoice   Invoice @relation(fields: [invoiceId], references: [id], onDelete: Cascade)
+
+  productName  String  @db.VarChar(255)
+  hsnCode      String? @db.VarChar(10)
+  sacCode      String? @db.VarChar(10)
+  quantity     Int
+  sellingPrice Int
+  taxRate      Int
+  lineTotal    Int
+  lineTax      Int
+
+  @@index([invoiceId])
+  @@map("invoice_line_items")
+}
+
+model InvoiceGST {
+  id        String  @id @default(uuid())
+  invoiceId String  @unique
+  invoice   Invoice @relation(fields: [invoiceId], references: [id], onDelete: Cascade)
+
+  cgstRate   Int @default(0)
+  cgstAmount Int @default(0)
+  sgstRate   Int @default(0)
+  sgstAmount Int @default(0)
+  igstRate   Int @default(0)
+  igstAmount Int @default(0)
+  totalTaxAmount Int @default(0)
+
+  @@map("invoice_gst")
 }
