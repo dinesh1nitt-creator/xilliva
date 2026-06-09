@@ -258,6 +258,7 @@ model Product {
   adjustments    InventoryAdjustment[]
   orderItems     OrderItem[]
   buyLinks       BuyLink[]
+  links          LinkProduct[]
 
   @@unique([orgId, sku])
   @@index([orgId])
@@ -582,6 +583,7 @@ model Organization {
 
   members  OrganizationMember[]
   products Product[]
+  links    Link[]
 
   @@map("organizations")
 }
@@ -598,4 +600,70 @@ model OrganizationMember {
 
   @@unique([organizationId, userId])
   @@map("organization_members")
+}
+
+// ─── LINKS & SKINS ────────────────────────────────────────────────────────────
+
+model Skin {
+  id          String   @id @default(uuid())
+  name        String   @unique @db.VarChar(50)
+  displayName String   @db.VarChar(100)
+  description String?  @db.Text
+  icon        String?  @db.VarChar(50)
+  minProducts Int      @default(1)
+  maxProducts Int      @default(1000)
+  createdAt   DateTime @default(now()) @db.Timestamptz()
+
+  links Link[]
+
+  @@map("skins")
+}
+
+model Link {
+  id           String    @id @default(uuid())
+  orgId        String
+  organization Organization @relation(fields: [orgId], references: [id])
+
+  slug         String    @db.VarChar(100)
+  name         String    @db.VarChar(255)
+  description  String?   @db.Text
+
+  skinId       String
+  skin         Skin      @relation(fields: [skinId], references: [id])
+
+  config       Json?     @default("{}")
+
+  status       String    @default("draft") @db.VarChar(20)
+  publishedAt  DateTime? @db.Timestamptz()
+
+  visits       Int       @default(0)
+  conversions  Int       @default(0)
+
+  createdBy    String
+  createdAt    DateTime  @default(now()) @db.Timestamptz()
+  updatedAt    DateTime  @updatedAt @db.Timestamptz()
+  deletedAt    DateTime? @db.Timestamptz()
+
+  products     LinkProduct[]
+
+  @@unique([orgId, slug])
+  @@index([orgId])
+  @@index([status])
+  @@map("links")
+}
+
+model LinkProduct {
+  id        String   @id @default(uuid())
+  linkId    String
+  link      Link     @relation(fields: [linkId], references: [id], onDelete: Cascade)
+
+  productId String
+  product   Product  @relation(fields: [productId], references: [id])
+
+  position  Int      @default(0)
+  createdAt DateTime @default(now()) @db.Timestamptz()
+
+  @@unique([linkId, productId])
+  @@index([linkId])
+  @@map("link_products")
 }

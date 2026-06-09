@@ -195,7 +195,7 @@ async function decrementStockAtomic(input: StockDecrementInput): Promise<StockDe
         const rows = await tx.$queryRaw<Array<{ new_stock: bigint }>>`
           UPDATE product_variants
           SET stock = stock - ${input.quantity}
-          WHERE id = ${input.variantId}::uuid
+          WHERE id = ${input.variantId}
             AND stock >= ${input.quantity}
           RETURNING stock AS new_stock
         `
@@ -205,12 +205,12 @@ async function decrementStockAtomic(input: StockDecrementInput): Promise<StockDe
         // B.1 for base product
         const rows = await tx.$queryRaw<Array<{ new_stock: bigint }>>`
           UPDATE products
-          SET current_stock = current_stock - ${input.quantity}
-          WHERE id = ${input.productId}::uuid
-            AND org_id = ${input.orgId}::uuid
-            AND track_inventory = true
-            AND current_stock >= ${input.quantity}
-          RETURNING current_stock AS new_stock
+          SET "currentStock" = "currentStock" - ${input.quantity}
+          WHERE id = ${input.productId}
+            AND "orgId" = ${input.orgId}
+            AND "trackInventory" = true
+            AND "currentStock" >= ${input.quantity}
+          RETURNING "currentStock" AS new_stock
         `
         if (rows.length === 0) throw new Error('OUT_OF_STOCK')
         newStock = Number(rows[0].new_stock)

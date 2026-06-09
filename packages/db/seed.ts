@@ -6,6 +6,19 @@ const prisma = new PrismaClient()
 async function main() {
   console.log('🌱 Seeding database...')
 
+  // ── Skins (system-level, predefined) ──────────────────────────────────────────
+  const skinsData = [
+    { name: 'single_product',   displayName: 'Single Product',   description: 'Display one product prominently',      minProducts: 1, maxProducts: 1    },
+    { name: 'product_showcase', displayName: 'Product Showcase', description: '2-4 products in grid layout',          minProducts: 2, maxProducts: 4    },
+    { name: 'menu',             displayName: 'Menu',             description: 'Many items in list (restaurants)',      minProducts: 1, maxProducts: 1000 },
+    { name: 'catalog',          displayName: 'Catalog',          description: 'Many items in grid (ecommerce)',        minProducts: 1, maxProducts: 1000 },
+    { name: 'pos',              displayName: 'POS',              description: 'POS-style quick add (retail/counter)',  minProducts: 1, maxProducts: 1000 },
+  ]
+  for (const skin of skinsData) {
+    await prisma.skin.upsert({ where: { name: skin.name }, update: {}, create: skin })
+  }
+  console.log('  ✓ Skins (single_product, product_showcase, menu, catalog, pos)')
+
   // ── Tax Profiles (required for Product creation) ─────────────────────────────
   const taxProfiles = [
     { name: 'GST 0%', rate: 0 },
