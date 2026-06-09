@@ -185,60 +185,61 @@ async function addStockManually(
 // last unit will serialize: the second sees stock=0, 0>=1 is false.
 // ═══════════════════════════════════════════════════════════════════════
 
-async function decrementStockAtomic(input: StockDecrementInput): Promise<StockDecrementResult> {
+async function _executeDecrement(client: any, input: StockDecrementInput): Promise<StockDecrementResult> {
+  let newStock: number
+
+  if (input.variantId) {
+    const rows = await client.$queryRaw<Array<{ new_stock: bigint }>>`
+      UPDATE product_variants
+      SET stock = stock - ${input.quantity}
+      WHERE id = ${input.variantId}
+        AND stock >= ${input.quantity}
+      RETURNING stock AS new_stock
+    `
+    if (rows.length === 0) throw new Error('OUT_OF_STOCK')
+    newStock = Number(rows[0].new_stock)
+  } else {
+    const rows = await client.$queryRaw<Array<{ new_stock: bigint }>>`
+      UPDATE products
+      SET "currentStock" = "currentStock" - ${input.quantity}
+      WHERE id = ${input.productId}
+        AND "orgId" = ${input.orgId}
+        AND "trackInventory" = true
+        AND "currentStock" >= ${input.quantity}
+      RETURNING "currentStock" AS new_stock
+    `
+    if (rows.length === 0) throw new Error('OUT_OF_STOCK')
+    newStock = Number(rows[0].new_stock)
+  }
+
+  await client.inventoryAdjustment.create({
+    data: {
+      orgId: input.orgId,
+      productId: input.productId,
+      variantId: input.variantId ?? null,
+      type: 'order_reserve',
+      quantity: -input.quantity,
+      previousStock: newStock + input.quantity,
+      newStock,
+      reason: `Order ${input.orderId} reserved`,
+      orderId: input.orderId,
+    },
+  })
+
+  return { success: true, newStock }
+}
+
+// When tx is provided (called from within an outer transaction): throws on OUT_OF_STOCK.
+// When called standalone (no tx): wraps in own transaction, returns { success: false } on OUT_OF_STOCK.
+async function decrementStockAtomic(input: StockDecrementInput, tx?: any): Promise<StockDecrementResult> {
+  if (tx) {
+    return _executeDecrement(tx, input)
+  }
+
   try {
-    const result = await prisma.$transaction(async (tx: any) => {
-      let newStock: number
-
-      if (input.variantId) {
-        // B.1 for variants
-        const rows = await tx.$queryRaw<Array<{ new_stock: bigint }>>`
-          UPDATE product_variants
-          SET stock = stock - ${input.quantity}
-          WHERE id = ${input.variantId}
-            AND stock >= ${input.quantity}
-          RETURNING stock AS new_stock
-        `
-        if (rows.length === 0) throw new Error('OUT_OF_STOCK')
-        newStock = Number(rows[0].new_stock)
-      } else {
-        // B.1 for base product
-        const rows = await tx.$queryRaw<Array<{ new_stock: bigint }>>`
-          UPDATE products
-          SET "currentStock" = "currentStock" - ${input.quantity}
-          WHERE id = ${input.productId}
-            AND "orgId" = ${input.orgId}
-            AND "trackInventory" = true
-            AND "currentStock" >= ${input.quantity}
-          RETURNING "currentStock" AS new_stock
-        `
-        if (rows.length === 0) throw new Error('OUT_OF_STOCK')
-        newStock = Number(rows[0].new_stock)
-      }
-
-      // Record ledger in same transaction (both committed or both rolled back)
-      await tx.inventoryAdjustment.create({
-        data: {
-          orgId: input.orgId,
-          productId: input.productId,
-          variantId: input.variantId ?? null,
-          type: 'order_reserve',
-          quantity: -input.quantity,
-          previousStock: newStock + input.quantity,
-          newStock,
-          reason: `Order ${input.orderId} reserved`,
-          orderId: input.orderId,
-        },
-      })
-
-      return { success: true, newStock }
-    })
-
-    return result
+    return await prisma.$transaction(async (innerTx: any) => _executeDecrement(innerTx, input))
   } catch (err: any) {
-    if (err.message === 'OUT_OF_STOCK') {
-      return { success: false, error: 'OUT_OF_STOCK' }
-    }
+    if (err.message === 'OUT_OF_STOCK') return { success: false, error: 'OUT_OF_STOCK' }
     throw err
   }
 }

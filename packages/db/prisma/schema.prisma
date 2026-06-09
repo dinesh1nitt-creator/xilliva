@@ -105,7 +105,6 @@ enum TaxType {
   EXCLUSIVE
 }
 
-
 enum DiscountType {
   PERCENTAGE
   FIXED
@@ -124,7 +123,7 @@ enum AccessType {
   PASSKEY
 }
 
-// ─── MODELS ───────────────────────────────────────────────────────────────────
+// ─── LEGACY TENANT MODELS ─────────────────────────────────────────────────────
 
 model Tenant {
   id           String   @id @default(cuid())
@@ -148,7 +147,6 @@ model Tenant {
   updatedAt    DateTime @updatedAt
 
   users          User[]
-  orders         Order[]
   customers      Customer[]
   categories     Category[]
   deliveries     Delivery[]
@@ -173,15 +171,12 @@ model User {
   updatedAt    DateTime  @updatedAt @db.Timestamptz()
   lastLoginAt  DateTime? @db.Timestamptz()
 
-  // New auth relations
   sessions      Session[]
   otpCodes      OtpCode[]
   organizations OrganizationMember[]
 
-  // Legacy tenant relation (optional for backward compat)
   tenantId String?
-  tenant   Tenant?   @relation(fields: [tenantId], references: [id])
-  orders   Order[]
+  tenant   Tenant?  @relation(fields: [tenantId], references: [id])
   buyLinks BuyLink[]
 
   @@map("users")
@@ -199,8 +194,7 @@ model Customer {
   createdAt      DateTime @default(now())
   updatedAt      DateTime @updatedAt
 
-  tenant Tenant  @relation(fields: [tenantId], references: [id])
-  orders Order[]
+  tenant Tenant @relation(fields: [tenantId], references: [id])
 
   @@unique([tenantId, phone])
 }
@@ -223,103 +217,7 @@ model Category {
   image     String?
   createdAt DateTime @default(now())
 
-  tenant   Tenant    @relation(fields: [tenantId], references: [id])
-}
-
-model Product {
-  id             String   @id @default(uuid())
-  orgId          String
-  organization   Organization @relation(fields: [orgId], references: [id])
-
-  name           String   @db.VarChar(255)
-  description    String?  @db.Text
-  sku            String?  @db.VarChar(100)
-
-  hsnCode        String?  @db.VarChar(8)
-  sacCode        String?  @db.VarChar(6)
-  taxProfileId   String
-  taxProfile     TaxProfile @relation(fields: [taxProfileId], references: [id])
-
-  trackInventory Boolean  @default(true)
-  currentStock   Int      @default(0)
-  lowStockAlert  Int?     @default(10)
-
-  sellingPrice   Int
-  comparePrice   Int?
-  costPrice      Int?
-
-  status         String   @default("active") @db.VarChar(20)
-
-  createdBy      String
-  createdAt      DateTime @default(now()) @db.Timestamptz()
-  updatedAt      DateTime @updatedAt @db.Timestamptz()
-
-  variants       ProductVariant[]
-  adjustments    InventoryAdjustment[]
-  orderItems     OrderItem[]
-  buyLinks       BuyLink[]
-  links          LinkProduct[]
-
-  @@unique([orgId, sku])
-  @@index([orgId])
-  @@index([status])
-  @@map("products")
-}
-
-model ProductVariant {
-  id           String   @id @default(uuid())
-  productId    String
-  product      Product  @relation(fields: [productId], references: [id], onDelete: Cascade)
-  orgId        String
-
-  name         String   @db.VarChar(255)
-  sku          String?  @db.VarChar(100)
-  stock        Int      @default(0)
-  sellingPrice Int?
-
-  createdAt    DateTime @default(now()) @db.Timestamptz()
-  updatedAt    DateTime @updatedAt @db.Timestamptz()
-
-  adjustments  InventoryAdjustment[]
-
-  @@unique([productId, sku])
-  @@index([productId])
-  @@map("product_variants")
-}
-
-model TaxProfile {
-  id        String   @id @default(uuid())
-  name      String   @unique @db.VarChar(50)
-  rate      Int
-  createdAt DateTime @default(now()) @db.Timestamptz()
-
-  products Product[]
-
-  @@map("tax_profiles")
-}
-
-model InventoryAdjustment {
-  id            String   @id @default(uuid())
-  orgId         String
-  productId     String
-  product       Product         @relation(fields: [productId], references: [id])
-  variantId     String?
-  variant       ProductVariant? @relation(fields: [variantId], references: [id])
-
-  type          String   @db.VarChar(20)
-  quantity      Int
-  previousStock Int
-  newStock      Int
-  reason        String?  @db.Text
-  orderId       String?
-  createdBy     String?
-  createdAt     DateTime @default(now()) @db.Timestamptz()
-
-  @@index([productId])
-  @@index([variantId])
-  @@index([orgId])
-  @@index([createdAt])
-  @@map("inventory_adjustments")
+  tenant Tenant @relation(fields: [tenantId], references: [id])
 }
 
 model Discount {
@@ -339,8 +237,7 @@ model Discount {
   categoryIds    String[]
   createdAt      DateTime     @default(now())
 
-  tenant Tenant  @relation(fields: [tenantId], references: [id])
-  orders Order[]
+  tenant Tenant @relation(fields: [tenantId], references: [id])
 }
 
 model Table {
@@ -356,69 +253,7 @@ model Table {
   links  BuyLink[]
 }
 
-model Order {
-  id             String        @id @default(cuid())
-  tenantId       String
-  customerId     String?
-  userId         String?
-  orderNumber    String        @unique
-  status         OrderStatus   @default(PENDING)
-  paymentStatus  PaymentStatus @default(UNPAID)
-  subtotal       Float
-  tax            Float         @default(0)
-  taxAmount      Float         @default(0)
-  shipping       Float         @default(0)
-  discount       Float         @default(0)
-  discountAmount Float         @default(0)
-  discountId     String?
-  discountCode   String?
-  tableId        String?
-  total          Float
-  notes          String?
-  source         OrderSource   @default(ONLINE)
-  shippingAddress Json?
-  linkId         String?
-  linkSource     LinkSource?
-  linkRef        String?
-  createdAt      DateTime      @default(now())
-  updatedAt      DateTime      @updatedAt
-
-  tenant             Tenant     @relation(fields: [tenantId], references: [id])
-  storefrontCustomer Customer?  @relation(fields: [customerId], references: [id])
-  user               User?      @relation(fields: [userId], references: [id])
-  discountRef        Discount?  @relation(fields: [discountId], references: [id])
-  items              OrderItem[]
-  payment            Payment?
-  delivery           Delivery?
-}
-
-model OrderItem {
-  id        String  @id @default(cuid())
-  orderId   String
-  productId String
-  name      String
-  price     Float
-  quantity  Int
-  total     Float
-
-  order   Order   @relation(fields: [orderId], references: [id])
-  product Product @relation(fields: [productId], references: [id])
-}
-
-model Payment {
-  id          String        @id @default(cuid())
-  orderId     String        @unique
-  amount      Float
-  currency    String        @default("INR")
-  method      PaymentMethod
-  status      PaymentStatus @default(UNPAID)
-  gatewayId   String?
-  gatewayData Json?
-  createdAt   DateTime      @default(now())
-
-  order Order @relation(fields: [orderId], references: [id])
-}
-
+// Delivery: orderId is a plain reference (no Prisma FK to Order)
 model Delivery {
   id             String         @id @default(cuid())
   orderId        String         @unique
@@ -431,7 +266,6 @@ model Delivery {
   deliveredAt    DateTime?
   createdAt      DateTime       @default(now())
 
-  order  Order  @relation(fields: [orderId], references: [id])
   tenant Tenant @relation(fields: [tenantId], references: [id])
 }
 
@@ -544,11 +378,11 @@ model BroadcastRecipient {
 // ─── AUTH MODELS ──────────────────────────────────────────────────────────────
 
 model Session {
-  id           String   @id @default(uuid())
+  id           String    @id @default(uuid())
   userId       String
-  refreshToken String   @unique
-  expiresAt    DateTime @db.Timestamptz()
-  createdAt    DateTime @default(now()) @db.Timestamptz()
+  refreshToken String    @unique
+  expiresAt    DateTime  @db.Timestamptz()
+  createdAt    DateTime  @default(now()) @db.Timestamptz()
   revokedAt    DateTime? @db.Timestamptz()
 
   user User @relation(fields: [userId], references: [id], onDelete: Cascade)
@@ -558,13 +392,13 @@ model Session {
 }
 
 model OtpCode {
-  id        String   @id @default(uuid())
+  id        String    @id @default(uuid())
   userId    String
-  code      String   @db.VarChar(6)
-  purpose   String   @db.VarChar(50)
-  expiresAt DateTime @db.Timestamptz()
+  code      String    @db.VarChar(6)
+  purpose   String    @db.VarChar(50)
+  expiresAt DateTime  @db.Timestamptz()
   usedAt    DateTime? @db.Timestamptz()
-  createdAt DateTime @default(now()) @db.Timestamptz()
+  createdAt DateTime  @default(now()) @db.Timestamptz()
 
   user User @relation(fields: [userId], references: [id], onDelete: Cascade)
 
@@ -581,9 +415,14 @@ model Organization {
   createdAt DateTime @default(now()) @db.Timestamptz()
   updatedAt DateTime @updatedAt @db.Timestamptz()
 
-  members  OrganizationMember[]
-  products Product[]
-  links    Link[]
+  members          OrganizationMember[]
+  products         Product[]
+  links            Link[]
+  carts            Cart[]
+  checkoutSessions CheckoutSession[]
+  idempotencyKeys  IdempotencyKey[]
+  orders           Order[]
+  orderSequences   OrderSequence[]
 
   @@map("organizations")
 }
@@ -600,6 +439,106 @@ model OrganizationMember {
 
   @@unique([organizationId, userId])
   @@map("organization_members")
+}
+
+// ─── PRODUCT MODELS ───────────────────────────────────────────────────────────
+
+model TaxProfile {
+  id        String   @id @default(uuid())
+  name      String   @unique @db.VarChar(50)
+  rate      Int
+  createdAt DateTime @default(now()) @db.Timestamptz()
+
+  products Product[]
+
+  @@map("tax_profiles")
+}
+
+model Product {
+  id             String       @id @default(uuid())
+  orgId          String
+  organization   Organization @relation(fields: [orgId], references: [id])
+
+  name           String   @db.VarChar(255)
+  description    String?  @db.Text
+  sku            String?  @db.VarChar(100)
+
+  hsnCode        String?  @db.VarChar(8)
+  sacCode        String?  @db.VarChar(6)
+  taxProfileId   String
+  taxProfile     TaxProfile @relation(fields: [taxProfileId], references: [id])
+
+  trackInventory Boolean  @default(true)
+  currentStock   Int      @default(0)
+  lowStockAlert  Int?     @default(10)
+
+  sellingPrice   Int
+  comparePrice   Int?
+  costPrice      Int?
+
+  status         String   @default("active") @db.VarChar(20)
+
+  createdBy      String
+  createdAt      DateTime @default(now()) @db.Timestamptz()
+  updatedAt      DateTime @updatedAt @db.Timestamptz()
+
+  variants    ProductVariant[]
+  adjustments InventoryAdjustment[]
+  orderItems  OrderItem[]
+  cartItems   CartItem[]
+  buyLinks    BuyLink[]
+  links       LinkProduct[]
+
+  @@unique([orgId, sku])
+  @@index([orgId])
+  @@index([status])
+  @@map("products")
+}
+
+model ProductVariant {
+  id           String  @id @default(uuid())
+  productId    String
+  product      Product @relation(fields: [productId], references: [id], onDelete: Cascade)
+  orgId        String
+
+  name         String   @db.VarChar(255)
+  sku          String?  @db.VarChar(100)
+  stock        Int      @default(0)
+  sellingPrice Int?
+
+  createdAt DateTime @default(now()) @db.Timestamptz()
+  updatedAt DateTime @updatedAt @db.Timestamptz()
+
+  adjustments InventoryAdjustment[]
+  cartItems   CartItem[]
+
+  @@unique([productId, sku])
+  @@index([productId])
+  @@map("product_variants")
+}
+
+model InventoryAdjustment {
+  id            String          @id @default(uuid())
+  orgId         String
+  productId     String
+  product       Product         @relation(fields: [productId], references: [id])
+  variantId     String?
+  variant       ProductVariant? @relation(fields: [variantId], references: [id])
+
+  type          String   @db.VarChar(20)
+  quantity      Int
+  previousStock Int
+  newStock      Int
+  reason        String?  @db.Text
+  orderId       String?
+  createdBy     String?
+  createdAt     DateTime @default(now()) @db.Timestamptz()
+
+  @@index([productId])
+  @@index([variantId])
+  @@index([orgId])
+  @@index([createdAt])
+  @@map("inventory_adjustments")
 }
 
 // ─── LINKS & SKINS ────────────────────────────────────────────────────────────
@@ -620,31 +559,31 @@ model Skin {
 }
 
 model Link {
-  id           String    @id @default(uuid())
+  id           String       @id @default(uuid())
   orgId        String
   organization Organization @relation(fields: [orgId], references: [id])
 
-  slug         String    @db.VarChar(100)
-  name         String    @db.VarChar(255)
-  description  String?   @db.Text
+  slug        String   @db.VarChar(100)
+  name        String   @db.VarChar(255)
+  description String?  @db.Text
 
-  skinId       String
-  skin         Skin      @relation(fields: [skinId], references: [id])
+  skinId String
+  skin   Skin   @relation(fields: [skinId], references: [id])
 
-  config       Json?     @default("{}")
+  config Json? @default("{}")
 
-  status       String    @default("draft") @db.VarChar(20)
-  publishedAt  DateTime? @db.Timestamptz()
+  status      String    @default("draft") @db.VarChar(20)
+  publishedAt DateTime? @db.Timestamptz()
 
-  visits       Int       @default(0)
-  conversions  Int       @default(0)
+  visits      Int @default(0)
+  conversions Int @default(0)
 
-  createdBy    String
-  createdAt    DateTime  @default(now()) @db.Timestamptz()
-  updatedAt    DateTime  @updatedAt @db.Timestamptz()
-  deletedAt    DateTime? @db.Timestamptz()
+  createdBy String
+  createdAt DateTime  @default(now()) @db.Timestamptz()
+  updatedAt DateTime  @updatedAt @db.Timestamptz()
+  deletedAt DateTime? @db.Timestamptz()
 
-  products     LinkProduct[]
+  products LinkProduct[]
 
   @@unique([orgId, slug])
   @@index([orgId])
@@ -656,14 +595,236 @@ model LinkProduct {
   id        String   @id @default(uuid())
   linkId    String
   link      Link     @relation(fields: [linkId], references: [id], onDelete: Cascade)
-
   productId String
   product   Product  @relation(fields: [productId], references: [id])
-
   position  Int      @default(0)
   createdAt DateTime @default(now()) @db.Timestamptz()
 
   @@unique([linkId, productId])
   @@index([linkId])
   @@map("link_products")
+}
+
+// ─── CART & CHECKOUT MODELS ───────────────────────────────────────────────────
+
+model Cart {
+  id           String       @id @default(uuid())
+  orgId        String
+  organization Organization @relation(fields: [orgId], references: [id])
+
+  customerId String?
+  sessionId  String?
+
+  items           CartItem[]
+  checkoutSession CheckoutSession?
+  order           Order?
+
+  createdAt DateTime @default(now()) @db.Timestamptz()
+  updatedAt DateTime @updatedAt @db.Timestamptz()
+
+  @@index([orgId])
+  @@index([sessionId])
+  @@map("carts")
+}
+
+model CartItem {
+  id     String @id @default(uuid())
+  cartId String
+  cart   Cart   @relation(fields: [cartId], references: [id], onDelete: Cascade)
+
+  productId String
+  product   Product @relation(fields: [productId], references: [id])
+
+  variantId String?
+  variant   ProductVariant? @relation(fields: [variantId], references: [id])
+
+  quantity   Int @default(1)
+  priceAtAdd Int
+
+  createdAt DateTime @default(now()) @db.Timestamptz()
+
+  @@index([cartId])
+  @@index([productId])
+  @@map("cart_items")
+}
+
+model CheckoutSession {
+  id           String       @id @default(uuid())
+  orgId        String
+  organization Organization @relation(fields: [orgId], references: [id])
+
+  cartId String @unique
+  cart   Cart   @relation(fields: [cartId], references: [id])
+
+  phone        String?   @db.VarChar(15)
+  email        String?   @db.VarChar(255)
+  otpCode      String?   @db.VarChar(6)
+  otpAttempts  Int       @default(0)
+  otpExpiresAt DateTime? @db.Timestamptz()
+
+  address Json?
+
+  status String @default("phone_submitted") @db.VarChar(50)
+
+  orderId String? @unique
+  order   Order?  @relation(fields: [orderId], references: [id])
+
+  expiresAt DateTime @db.Timestamptz()
+  createdAt DateTime @default(now()) @db.Timestamptz()
+  updatedAt DateTime @updatedAt @db.Timestamptz()
+
+  @@index([orgId])
+  @@index([status])
+  @@index([expiresAt])
+  @@map("checkout_sessions")
+}
+
+model IdempotencyKey {
+  id    String @id @default(uuid())
+  orgId String
+  organization Organization @relation(fields: [orgId], references: [id])
+
+  key        String @db.VarChar(36)
+  statusCode Int
+  response   Json
+
+  expiresAt DateTime @db.Timestamptz()
+  createdAt DateTime @default(now()) @db.Timestamptz()
+
+  @@unique([orgId, key])
+  @@index([orgId])
+  @@index([expiresAt])
+  @@map("idempotency_keys")
+}
+
+// ─── ORDER MODELS ─────────────────────────────────────────────────────────────
+
+model Order {
+  id    String @id @default(uuid())
+  orgId String
+  organization Organization @relation(fields: [orgId], references: [id])
+
+  cartId String @unique
+  cart   Cart   @relation(fields: [cartId], references: [id])
+
+  orderNumber String @db.VarChar(50)
+  fiscalYear  String @db.VarChar(9)
+
+  subtotal Int
+  tax      Int @default(0)
+  shipping Int @default(0)
+  total    Int
+
+  status String @default("created") @db.VarChar(50)
+
+  confirmedAt DateTime? @db.Timestamptz()
+  paidAt      DateTime? @db.Timestamptz()
+  shippedAt   DateTime? @db.Timestamptz()
+  deliveredAt DateTime? @db.Timestamptz()
+
+  createdAt DateTime @default(now()) @db.Timestamptz()
+  updatedAt DateTime @updatedAt @db.Timestamptz()
+
+  checkoutSession CheckoutSession?
+  items           OrderItem[]
+  payments        Payment[]
+  snapshot        OrderSnapshot?
+  address         OrderAddress?
+  timeline        OrderTimeline[]
+
+  @@unique([orgId, orderNumber])
+  @@index([orgId])
+  @@index([status])
+  @@index([createdAt])
+  @@map("orders")
+}
+
+model OrderItem {
+  id      String @id @default(uuid())
+  orderId String
+  order   Order  @relation(fields: [orderId], references: [id], onDelete: Cascade)
+
+  productId   String
+  product     Product @relation(fields: [productId], references: [id])
+  productName String  @db.VarChar(255)
+  sku         String? @db.VarChar(100)
+
+  quantity  Int
+  price     Int
+  createdAt DateTime @default(now()) @db.Timestamptz()
+
+  @@index([orderId])
+  @@map("order_items")
+}
+
+model Payment {
+  id      String @id @default(uuid())
+  orderId String
+  order   Order  @relation(fields: [orderId], references: [id], onDelete: Cascade)
+
+  amount Int
+  status String @default("pending") @db.VarChar(50)
+
+  createdAt DateTime @default(now()) @db.Timestamptz()
+
+  @@index([orderId])
+  @@map("payments")
+}
+
+model OrderSequence {
+  orgId      String
+  fiscalYear String   @db.VarChar(9)
+  nextNumber Int      @default(0)
+  createdAt  DateTime @default(now()) @db.Timestamptz()
+  updatedAt  DateTime @updatedAt @db.Timestamptz()
+
+  organization Organization @relation(fields: [orgId], references: [id], onDelete: Cascade)
+
+  @@id([orgId, fiscalYear])
+  @@map("order_sequences")
+}
+
+model OrderSnapshot {
+  id      String @id @default(uuid())
+  orderId String @unique
+  order   Order  @relation(fields: [orderId], references: [id], onDelete: Cascade)
+
+  phone String  @db.VarChar(15)
+  email String? @db.VarChar(255)
+  name  String? @db.VarChar(100)
+
+  createdAt DateTime @default(now()) @db.Timestamptz()
+
+  @@map("order_snapshots")
+}
+
+model OrderAddress {
+  id      String @id @default(uuid())
+  orderId String @unique
+  order   Order  @relation(fields: [orderId], references: [id], onDelete: Cascade)
+
+  street  String @db.VarChar(255)
+  city    String @db.VarChar(100)
+  state   String @db.VarChar(100)
+  pincode String @db.VarChar(20)
+  country String @default("India") @db.VarChar(100)
+
+  createdAt DateTime @default(now()) @db.Timestamptz()
+
+  @@map("order_addresses")
+}
+
+model OrderTimeline {
+  id        String @id @default(uuid())
+  orderId   String
+  order     Order  @relation(fields: [orderId], references: [id], onDelete: Cascade)
+
+  status    String  @db.VarChar(50)
+  reason    String? @db.Text
+  changedBy String? @db.VarChar(100)
+
+  createdAt DateTime @default(now()) @db.Timestamptz()
+
+  @@index([orderId])
+  @@map("order_timeline")
 }
