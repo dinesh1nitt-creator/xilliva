@@ -423,6 +423,7 @@ model Organization {
   idempotencyKeys  IdempotencyKey[]
   orders           Order[]
   orderSequences   OrderSequence[]
+  payments         Payment[]
 
   @@map("organizations")
 }
@@ -758,17 +759,56 @@ model OrderItem {
 }
 
 model Payment {
-  id      String @id @default(uuid())
-  orderId String
-  order   Order  @relation(fields: [orderId], references: [id], onDelete: Cascade)
+  id    String @id @default(uuid())
+  orgId String
+  organization Organization @relation(fields: [orgId], references: [id])
+
+  orderId String @unique
+  order   Order  @relation(fields: [orderId], references: [id])
 
   amount Int
-  status String @default("pending") @db.VarChar(50)
+
+  status           String    @default("intent_created") @db.VarChar(20)
+  gatewayPaymentId String?   @db.VarChar(255)
+  gatewayResponse  Json?
+
+  authorizedAt DateTime? @db.Timestamptz()
+  capturedAt   DateTime? @db.Timestamptz()
+  failedAt     DateTime? @db.Timestamptz()
+
+  createdAt DateTime @default(now()) @db.Timestamptz()
+  updatedAt DateTime @updatedAt @db.Timestamptz()
+
+  attempts PaymentAttempt[]
+
+  @@unique([orgId, orderId])
+  @@index([orderId])
+  @@index([status])
+  @@index([gatewayPaymentId])
+  @@map("payments")
+}
+
+model PaymentAttempt {
+  id        String  @id @default(uuid())
+  paymentId String
+  payment   Payment @relation(fields: [paymentId], references: [id], onDelete: Cascade)
+
+  gatewayPaymentId String @db.VarChar(255)
+
+  requestPayload  Json
+  responsePayload Json?
+
+  status       String  @db.VarChar(20)
+  errorCode    String? @db.VarChar(100)
+  errorMessage String? @db.Text
+  gatewayName  String  @db.VarChar(50)
 
   createdAt DateTime @default(now()) @db.Timestamptz()
 
-  @@index([orderId])
-  @@map("payments")
+  @@unique([paymentId, gatewayPaymentId])
+  @@index([paymentId])
+  @@index([gatewayPaymentId])
+  @@map("payment_attempts")
 }
 
 model OrderSequence {

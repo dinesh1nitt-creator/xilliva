@@ -223,7 +223,7 @@ async function confirmCheckout(orgId: string, input: any): Promise<any> {
               })),
             },
           },
-          payments: { create: { amount: total, status: 'pending' } },
+          payments: { create: { orgId, amount: total, status: 'intent_created' } },
         },
         include: { items: { include: { product: true } } },
       })
