@@ -46,7 +46,7 @@ async function createProductHandler(req: FastifyRequest, reply: FastifyReply) {
     return reply.status(400).send({ error: 'VALIDATION_ERROR', details: parsed.error.issues })
   }
   try {
-    const product = await createProduct((req as any).user.userId, (req as any).user.userId, parsed.data)
+    const product = await createProduct((req as any).user.orgId, (req as any).user.userId, parsed.data)
     return reply.status(201).send(product)
   } catch (err: any) {
     return reply.status(err.statusCode || 500).send({ error: err.message })

@@ -1,64 +1,105 @@
 import { create } from 'zustand'
+import api from './api'
 
-interface User {
+export interface AuthUser {
   id: string
   email: string
-  firstName: string
-  role: string
-}
-
-interface Tenant {
-  id: string
   name: string
-  slug: string
+  orgId: string
+  organization?: { id: string; slug: string; name: string }
 }
 
-interface AuthState {
-  user: User | null
-  tenant: Tenant | null
-  token: string | null
-  setAuth: (user: User, tenant: Tenant, token: string) => void
-  clearAuth: () => void
-  isAuthenticated: () => boolean
+interface AuthStore {
+  user: AuthUser | null
+  isLoading: boolean
+  error: string | null
+  isAuthenticated: boolean
+  login: (email: string, password: string) => Promise<void>
+  register: (email: string, password: string, name: string) => Promise<void>
+  logout: () => Promise<void>
+  initializeAuth: () => Promise<void>
+  clearError: () => void
 }
 
-export const useAuthStore = create<AuthState>((set, get) => ({
+export const useAuthStore = create<AuthStore>((set, get) => ({
   user: null,
-  tenant: null,
-  token: null,
+  isLoading: false,
+  error: null,
+  isAuthenticated: false,
 
-  setAuth: (user, tenant, token) => {
-    if (typeof window !== 'undefined') {
-      localStorage.setItem('token', token)
-      localStorage.setItem('user', JSON.stringify(user))
-      localStorage.setItem('tenant', JSON.stringify(tenant))
+  clearError: () => set({ error: null }),
+
+  login: async (email, password) => {
+    set({ isLoading: true, error: null })
+    try {
+      const { data: response } = await api.post('/auth/login', { email, password })
+      const { user, tokens } = response.data
+      if (typeof window !== 'undefined') {
+        localStorage.setItem('accessToken', tokens.accessToken)
+        localStorage.setItem('refreshToken', tokens.refreshToken)
+      }
+      set({ user, isAuthenticated: true, isLoading: false })
+    } catch (err: any) {
+      set({ error: err.response?.data?.message || 'Login failed', isLoading: false })
+      throw err
     }
-    set({ user, tenant, token })
   },
 
-  clearAuth: () => {
-    if (typeof window !== 'undefined') {
-      localStorage.removeItem('token')
-      localStorage.removeItem('user')
-      localStorage.removeItem('tenant')
+  register: async (email, password, name) => {
+    set({ isLoading: true, error: null })
+    try {
+      const { data: response } = await api.post('/auth/register', { email, password, name, orgName: name })
+      const { user, tokens } = response.data
+      if (typeof window !== 'undefined') {
+        localStorage.setItem('accessToken', tokens.accessToken)
+        localStorage.setItem('refreshToken', tokens.refreshToken)
+      }
+      set({ user, isAuthenticated: true, isLoading: false })
+    } catch (err: any) {
+      set({ error: err.response?.data?.message || 'Registration failed', isLoading: false })
+      throw err
     }
-    set({ user: null, tenant: null, token: null })
   },
 
-  isAuthenticated: () => {
-    if (typeof window !== 'undefined') {
-      return !!localStorage.getItem('token')
+  logout: async () => {
+    try {
+      await api.post('/auth/logout')
+    } catch {
+      // ignore — clear locally regardless
     }
-    return !!get().token
-  }
+    if (typeof window !== 'undefined') {
+      localStorage.removeItem('accessToken')
+      localStorage.removeItem('refreshToken')
+    }
+    set({ user: null, isAuthenticated: false })
+  },
+
+  initializeAuth: async () => {
+    if (get().isAuthenticated) return
+    if (typeof window === 'undefined') return
+    const token = localStorage.getItem('accessToken')
+    if (!token) return
+    set({ isLoading: true })
+    try {
+      const { data: response } = await api.get('/auth/me')
+      const me = response.data
+      const membership = me.organizations?.[0]
+      const org = membership?.organization
+      set({
+        user: {
+          id: me.id,
+          email: me.email,
+          name: me.name,
+          orgId: membership?.organizationId ?? '',
+          organization: org ? { id: org.id, slug: org.slug, name: org.name } : undefined,
+        },
+        isAuthenticated: true,
+      })
+    } catch {
+      localStorage.removeItem('accessToken')
+      localStorage.removeItem('refreshToken')
+    } finally {
+      set({ isLoading: false })
+    }
+  },
 }))
-
-export function initAuth() {
-  if (typeof window === 'undefined') return
-  const token = localStorage.getItem('token')
-  const user = localStorage.getItem('user')
-  const tenant = localStorage.getItem('tenant')
-  if (token && user && tenant) {
-    useAuthStore.getState().setAuth(JSON.parse(user), JSON.parse(tenant), token)
-  }
-}

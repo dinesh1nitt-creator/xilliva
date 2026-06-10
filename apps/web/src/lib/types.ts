@@ -81,3 +81,130 @@ export interface Campaign {
   revenue: number
   startDate: string
 }
+
+// ─── API types (Phase 2C) ────────────────────────────────────────────────────
+
+export interface ApiOrderTimeline {
+  status: string
+  reason?: string
+  createdAt: string
+}
+
+export interface ApiOrderAddress {
+  street: string
+  city: string
+  state: string
+  pincode: string
+}
+
+export interface ApiOrderSnapshot {
+  phone: string
+  name: string
+  email?: string
+}
+
+export interface ApiOrderItem {
+  productId: string
+  productName: string
+  quantity: number
+  price: number
+}
+
+export interface ApiOrderPayment {
+  status: 'pending' | 'paid' | 'failed' | 'cancelled'
+  method: string
+  amount: number
+  transactionId?: string
+}
+
+export interface ApiOrder {
+  id: string
+  orgId: string
+  cartId: string
+  orderNumber: string
+  status: 'created' | 'confirmed' | 'processing' | 'shipped' | 'delivered' | 'cancelled'
+  subtotal: number
+  tax: number
+  total: number
+  snapshot: ApiOrderSnapshot
+  address: ApiOrderAddress
+  items: ApiOrderItem[]
+  payment: ApiOrderPayment
+  timeline: ApiOrderTimeline[]
+  paidAt?: string
+  createdAt: string
+  updatedAt: string
+}
+
+export interface ApiOrdersListResponse {
+  orders: ApiOrder[]
+  total: number
+  pages: number
+}
+
+export interface ApiInvoiceLineItem {
+  productName: string
+  hsnCode?: string
+  sacCode?: string
+  quantity: number
+  sellingPrice: number
+  taxRate: number
+  lineTotal: number
+  lineTax: number
+}
+
+export interface ApiInvoice {
+  id: string
+  invoiceNumber: string
+  orderId: string
+  customerName: string
+  customerPhone: string
+  customerEmail?: string
+  address: ApiOrderAddress
+  lineItems: ApiInvoiceLineItem[]
+  subtotal: number
+  cgst: number
+  sgst: number
+  igst: number
+  totalTax: number
+  total: number
+  isBillOfSupply: boolean
+  generatedAt: string
+}
+
+export interface ApiInvoicesListResponse {
+  invoices: ApiInvoice[]
+  total: number
+  pages: number
+}
+
+// ─── Analytics types (Phase 2D) ─────────────────────────────────────────────
+
+export interface TopProduct {
+  id: string
+  name: string
+  units: number
+  revenue: number // paise
+  imageUrl?: string
+}
+
+export interface TopCustomer {
+  id: string
+  name: string
+  phone: string
+  totalRevenue: number // paise
+  orderCount: number
+}
+
+export interface ChartDataPoint {
+  date: string
+  revenue: number // rupees (for chart display)
+  orders: number
+}
+
+export interface AnalyticsMetrics {
+  revenue: { total: number; delta: number }
+  orders: { total: number; delta: number }
+  topProducts: TopProduct[]
+  topCustomers: TopCustomer[]
+}
